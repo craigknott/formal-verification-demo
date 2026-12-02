@@ -20,6 +20,8 @@ for (const seatId of ["A1", "A2", "A3", "B1", "B2", "B3"]) {
   await service.addSeat(seatId);
 }
 
+await service.recover();
+
 const port = Number(process.env.PORT ?? 3000);
 createBookingServer(service).listen(port, () => {
   console.log(`seatlock listening on http://localhost:${port}`);

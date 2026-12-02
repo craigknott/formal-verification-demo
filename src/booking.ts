@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
 import type { Clock } from "./clock.ts";
-import { withTimeout, type PaymentGateway } from "./payments.ts";
+import {
+  GatewayTimeoutError,
+  withTimeout,
+  type ChargeOutcome,
+  type PaymentGateway,
+} from "./payments.ts";
 import type { Store } from "./store.ts";
 
 export type Seat =
@@ -11,7 +16,10 @@ export type Seat =
       readonly buyer: string;
       readonly expiresAt: number;
     }
+  | { readonly status: "paying"; readonly holdId: string; readonly buyer: string }
   | { readonly status: "sold"; readonly holdId: string; readonly buyer: string };
+
+type PayingSeat = Extract<Seat, { status: "paying" }>;
 
 export type Ticket = {
   readonly seatId: string;
@@ -103,24 +111,63 @@ export class BookingService {
         ? { ok: true, ticket: { seatId, holdId, buyer } }
         : { ok: false, reason: "sold" };
     }
+    if (seat.status === "paying" && seat.holdId === holdId && seat.buyer === buyer) {
+      return this.#settle(seatId, read.version, seat);
+    }
     if (seat.status !== "held" || seat.holdId !== holdId || seat.buyer !== buyer) {
       return { ok: false, reason: "no-hold" };
     }
     if (this.#clock.now() >= seat.expiresAt) {
       return { ok: false, reason: "hold-expired" };
     }
-    const outcome = await withTimeout(
-      this.#gateway.charge({ idempotencyKey: holdId, buyer, amountCents: this.#priceCents }),
-      this.#chargeTimeoutMs,
-    );
-    if (outcome === "declined") {
-      return { ok: false, reason: "payment-declined" };
-    }
-    const sold: Seat = { status: "sold", holdId, buyer };
-    if (!(await this.#store.compareAndSet(seatId, read.version, sold))) {
+    const paying: PayingSeat = { status: "paying", holdId, buyer };
+    if (!(await this.#store.compareAndSet(seatId, read.version, paying))) {
       return { ok: false, reason: "conflict" };
     }
-    return { ok: true, ticket: { seatId, holdId, buyer } };
+    return this.#settle(seatId, read.version + 1, paying);
+  }
+
+  async recover(): Promise<number> {
+    let settled = 0;
+    for (const [seatId, { value, version }] of await this.#store.entries()) {
+      if (value.status === "paying") {
+        await this.#settle(seatId, version, value);
+        settled += 1;
+      }
+    }
+    return settled;
+  }
+
+  async #settle(seatId: string, version: number, paying: PayingSeat): Promise<ConfirmResult> {
+    const { holdId, buyer } = paying;
+    const outcome = await this.#chargeUntilAnswered(holdId, buyer);
+    const next: Seat =
+      outcome === "charged" ? { status: "sold", holdId, buyer } : { status: "available" };
+    if (await this.#store.compareAndSet(seatId, version, next)) {
+      return outcome === "charged"
+        ? { ok: true, ticket: { seatId, holdId, buyer } }
+        : { ok: false, reason: "payment-declined" };
+    }
+    const after = (await this.#store.get(seatId))?.value;
+    if (after?.status === "sold" && after.holdId === holdId) {
+      return { ok: true, ticket: { seatId, holdId, buyer } };
+    }
+    return { ok: false, reason: outcome === "charged" ? "conflict" : "payment-declined" };
+  }
+
+  async #chargeUntilAnswered(holdId: string, buyer: string): Promise<ChargeOutcome> {
+    for (;;) {
+      try {
+        return await withTimeout(
+          this.#gateway.charge({ idempotencyKey: holdId, buyer, amountCents: this.#priceCents }),
+          this.#chargeTimeoutMs,
+        );
+      } catch (error) {
+        if (!(error instanceof GatewayTimeoutError)) {
+          throw error;
+        }
+      }
+    }
   }
 }
 
