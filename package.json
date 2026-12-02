@@ -11,7 +11,8 @@
     "start": "node src/main.ts",
     "test": "node --test \"test/**/*.test.ts\"",
     "typecheck": "tsc",
-    "verify": "pnpm typecheck && pnpm test"
+    "verify:formal": "sh formal/verify.sh",
+    "verify": "pnpm typecheck && pnpm test && pnpm verify:formal"
   },
   "devDependencies": {
     "@types/node": "26.6.11",

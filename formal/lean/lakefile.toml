@@ -1,0 +1,5 @@
+name = "split"
+defaultTargets = ["Split"]
+
+[[lean_lib]]
+name = "Split"

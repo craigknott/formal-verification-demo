@@ -1,0 +1,6 @@
+tla formal/tla/Booking.tla pass
+tla formal/tla/Booking.tla violation formal/tla/BookingWitnessTicket.cfg
+tla formal/tla/Booking.tla violation formal/tla/BookingWitnessTakeover.cfg
+tla formal/tla/Booking.tla violation formal/tla/BookingWitnessRetry.cfg
+alloy formal/alloy/Access.als pass
+lean formal/lean pass

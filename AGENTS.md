@@ -10,6 +10,8 @@ A small ticket-booking HTTP service. It exists to demonstrate formal verificatio
 - `src/server.ts`, `src/main.ts`: HTTP API on `node:http`.
 - `src/access.ts`: who may refund a ticket.
 - `src/split.ts`: split a group payment into per-person amounts in cents.
+- `formal/`: TLA+, Alloy, and Lean models of the code above. `formal/README.md` lists the confirmed properties and
+  maps each model action to the code it represents. When you change mapped code, update the model in the same change.
 
 Node runs the TypeScript sources directly (type stripping), so there is no build step. Write source and tests without
 comments.
@@ -21,4 +23,7 @@ pnpm install
 pnpm verify
 ```
 
-`pnpm verify` runs the typecheck (`tsc`) and the test suite (`node --test`).
+`pnpm verify` runs the typecheck (`tsc`), the test suite (`node --test`), and the formal checks
+(`sh formal/verify.sh`). The formal checks need Java 17 or newer on `PATH` and elan for Lean
+(`curl https://elan.lean-lang.org/elan-init.sh -sSf | sh`). The TLA+ and Alloy jars download on first use and are
+checksum-pinned. Run one formal check with `sh formal/verify.sh <path-filter>`.
