@@ -36,7 +36,17 @@ describe("HTTP API", () => {
     assert.deepEqual(await confirm.json(), { seatId: "A1", holdId, buyer: "ana" });
 
     const seat = await fetch(`${base}/seats/A1`);
-    assert.deepEqual(await seat.json(), { status: "sold", holdId, buyer: "ana" });
+    assert.deepEqual(await seat.json(), { status: "sold" });
+  });
+
+  test("the public seat view does not reveal the hold id or the buyer", async () => {
+    await service.addSeat("B1");
+    await post("/seats/B1/holds", { buyer: "ana" });
+
+    const body = (await (await fetch(`${base}/seats/B1`)).json()) as Record<string, unknown>;
+
+    assert.deepEqual(Object.keys(body).sort(), ["expiresAt", "status"]);
+    assert.equal(body["status"], "held");
   });
 
   test("rejects a request without a buyer", async () => {

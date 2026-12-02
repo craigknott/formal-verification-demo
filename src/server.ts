@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import type { BookingService, ConfirmRejection, HoldRejection } from "./booking.ts";
+import type { BookingService, ConfirmRejection, HoldRejection, Seat } from "./booking.ts";
 import { GatewayTimeoutError } from "./payments.ts";
 
 type Reply = { readonly status: number; readonly body: unknown };
@@ -33,7 +33,7 @@ async function handle(service: BookingService, request: IncomingMessage): Promis
     const found = await service.seat(seatId);
     return found === undefined
       ? { status: 404, body: { error: "unknown-seat" } }
-      : { status: 200, body: found };
+      : { status: 200, body: publicView(found) };
   }
 
   const hold = match(holdPath, path);
@@ -71,6 +71,12 @@ function match(pattern: RegExp, path: string): [string, ...string[]] | undefined
     return undefined;
   }
   return [decodeURIComponent(found[1]), ...found.slice(2).map((part) => decodeURIComponent(part ?? ""))];
+}
+
+function publicView(seat: Seat): { status: Seat["status"]; expiresAt?: number } {
+  return seat.status === "held"
+    ? { status: seat.status, expiresAt: seat.expiresAt }
+    : { status: seat.status };
 }
 
 function statusFor(reason: HoldRejection | ConfirmRejection): number {
