@@ -2,12 +2,14 @@
 
 # formal-verification-demo
 
+[![CI on main](https://github.com/craigknott/formal-verification-demo/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/craigknott/formal-verification-demo/actions/workflows/verify.yml?query=branch%3Amain)
+
 This repository shows formal verification finding real bugs in a small codebase that already passed its tests.
 
 `seatlock` is a ticket-booking HTTP service. A buyer holds a seat for one minute, then confirms the hold and pays.
 The first version passed all of its unit, HTTP, and property-based tests. A TLA+ model checker then found, in under a
-second, a way for a buyer to pay and get no seat. A second check found another way in three seconds. The fix is on
-the branch `fix/confirm-lost-payments`, and every check passes there.
+second, a way for a buyer to pay and get no seat. A second check found another way in three seconds. The fix came in
+[pull request #2](https://github.com/craigknott/formal-verification-demo/pull/2), and every check passes after it.
 
 The demo uses all three tools of the `formal-verification` skill:
 
@@ -39,6 +41,11 @@ After that, a reviewer from another model family compared the model with the cod
 model could not show. See [What the independent review found](#what-the-independent-review-found).
 
 ## The service
+
+![Architecture: a buyer calls the HTTP server, which calls BookingService. BookingService uses the versioned store, the payment gateway, and the clock; this part is inside the TLA+ model. The refund rules and the payment split are library modules checked with Alloy and Lean.](docs/images/architecture.svg)
+
+The dashed region is the part the TLA+ model covers: the booking logic and everything it waits on. The model leaves
+out the HTTP layer. The refund rules and the payment split are library code, checked with Alloy and Lean.
 
 | Request | What happens |
 | --- | --- |
@@ -80,6 +87,12 @@ actions that the API accepts, for example a buyer who already has a ticket confi
 The first version of confirm reads the seat, checks the hold, charges the buyer, and then writes `sold` with
 `compareAndSet`. Each step is correct on its own. The bugs are in what can happen between them.
 
+![The naive confirm code next to the TLA+ actions that model it: ConfirmRead, ConfirmCheck, ConfirmReceive or ConfirmTimeout, and ConfirmWrite. Other buyers, hold expiry, the gateway, and a crash can act between any two steps.](docs/images/code-to-model.svg)
+
+The model turns each `await` in the code into one step, because other requests can run while confirm waits. TLC then
+tries every other action between those steps: another buyer's hold, the hold expiring, the gateway answering, or a
+crash. The gap between step 2 and step 4 is where both bugs live.
+
 ### Bug 1 (S3): the hold expires during the charge
 
 ![Sequence diagram: Ana confirms and seatlock sends her charge. While the gateway works, Ana's hold expires and Ben holds the seat. The gateway charges Ana, the final compareAndSet fails, and Ana gets 409 conflict.](docs/images/bug-s3-expiry-during-charge.svg)
@@ -91,8 +104,36 @@ the gateway has already charged Ana, and she gets `409 conflict`.
 The charge times out after 2 seconds, so this happens when Ana confirms just before her hold expires. The diagram
 simplifies TLC's trace a little: in the trace, Ben reads the seat before the expiry and writes it after.
 
-TLC reported `Invariant PaymentKeepsSeat is violated` after exploring 4,253 states, with a trace of 12 states. The
-test `S3: a payment accepted after the hold expires still gets the seat` replays it on the real code.
+Here is TLC's output for the first version, trimmed. Unchanged variables are left out, and the notes on the right
+are added. `b1` is Ana, `b2` is Ben, and `<<b1, 1>>` is Ana's first hold.
+
+```text
+Error: Invariant PaymentKeepsSeat is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ seat = [status |-> "available", hold |-> NoHold]
+State 2: <StartHold …>                                  Ana starts a hold
+State 3: <StartHold …>                                  Ben starts a hold
+State 4: <HoldRead …>                                   Ana reads the seat
+State 5: <HoldWrite …>
+/\ seat = [status |-> "held", hold |-> <<b1, 1>>]       Ana holds the seat
+State 6: <StartConfirm …>                               Ana confirms
+State 7: <HoldRead …>                                   Ben reads the seat, held by Ana
+State 8: <ConfirmRead …>                                Ana's confirm reads the seat
+State 9: <ConfirmCheck …>
+/\ net = {<<b1, 1>>}                                    the hold is valid, the charge is sent
+State 10: <Gateway …>
+/\ gw = ( <<b1, 1>> :> "charged" @@ … )                 the gateway charges Ana
+State 11: <Expire …>
+/\ expired = {<<b1, 1>>}                                Ana's hold expires
+State 12: <HoldWrite …>
+/\ seat = [status |-> "held", hold |-> <<b2, 1>>]       Ben's write takes the seat
+```
+
+TLC searches breadth-first, so this is a shortest trace: 12 states. The number of states it explores before it stops
+varies between runs, because TLC uses several workers; one run explored 2,712.
+
+The test `S3: a payment accepted after the hold expires still gets the seat` replays this on the real code.
 
 ### Bug 2 (L3): a timeout loses an accepted payment
 
@@ -102,8 +143,9 @@ This bug needs no race with another buyer. The gateway charges Ana, but the answ
 Her retry comes after the hold expired, so it is rejected. No request is left that will finish the sale or refund the
 money. TLC shows this as a run where the system stops with Ana charged and the seat not sold to her.
 
-The diagram shows one order that triggers the bug. In TLC's trace, Ana's retry reads the seat before the first
-request times out, and the hold expires before the retry checks it. The test
+The diagram shows one order that triggers the bug. TLC can print a different order on each run, because it uses
+several workers. In one run, no retry was needed at all: the first request times out, the hold expires, and nothing
+ever completes Ana's payment. The test
 `L3: a charge whose answer is lost to a timeout still sells the seat after the hold expires` replays the lost answer
 on the real code.
 
@@ -189,9 +231,8 @@ model-to-code map, tests that replay each trace, and a review that reads both.
 
 | Where | What it contains | CI |
 | --- | --- | --- |
-| Commits `dd77b7e` and `710a7c7` | The first version of the service, and a fix that hides hold ids from `GET /seats/:id`. | Not run. |
-| Commit `4f6f8d3` | The models. TLC finds the two bugs, and the S3 regression test fails. | Fails on purpose: `PaymentKeepsSeat` is violated, and 1 of 24 tests fails. |
-| Branch `fix/confirm-lost-payments` | The fix, the updated model, new tests, the fixes from the independent review, and this README. | `pnpm verify` passes locally. See the pull request for CI. |
+| `main`, before the fix | The first version of the service (`dd77b7e`), a fix that hides hold ids from `GET /seats/:id` (`710a7c7`), the models (`4f6f8d3`), and a README that tells the story up to the bugs. | Fails on purpose: `PaymentKeepsSeat` is violated, and 1 of 24 tests fails. |
+| [Pull request #2](https://github.com/craigknott/formal-verification-demo/pull/2), branch `fix/confirm-lost-payments` | The fix, the updated model, new tests, the fixes from the independent review, and this README. | Passes: 34 tests and 7 formal checks. |
 
 ## What is not verified
 

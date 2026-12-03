@@ -13,8 +13,8 @@ A small ticket-booking HTTP service. It exists to demonstrate formal verificatio
 - `src/split.ts`: split a group payment into per-person amounts in cents.
 - `formal/`: TLA+, Alloy, and Lean models of the code above. `formal/README.md` lists the confirmed properties and
   maps each model action to the code it represents. When you change mapped code, update the model in the same change.
-- `docs/images/`: SVG diagrams for `README.md`. They show the confirm flow and the TLC traces, so update them when
-  that flow changes.
+- `docs/images/`: SVG diagrams for `README.md`. They show the architecture, the confirm flow, and the TLC traces, so
+  update them when those change.
 
 Node runs the TypeScript sources directly (type stripping), so there is no build step. Write source and tests without
 comments.

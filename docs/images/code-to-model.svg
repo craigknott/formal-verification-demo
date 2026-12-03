@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 520" width="960" height="520" role="img" aria-labelledby="t d">
+<title id="t">From code to model</title>
+<desc id="d">The naive confirm function next to the TLA+ actions that model it. Each await is one step: ConfirmRead, ConfirmCheck, ConfirmReceive or ConfirmTimeout, and ConfirmWrite. Between any two steps, other buyers, hold expiry, the gateway, or a crash can act. The hold is checked in step 2 but the seat is written in step 4, and TLC found an order where the hold expires in between.</desc>
+<style>
+svg{--bg:#ffffff;--panel:#f6f8fa;--border:#d0d7de;--text:#1f2328;--muted:#59636e;--line:#6e7781;--red:#cf222e;--redbg:#ffebe9;--green:#1a7f37;--greenbg:#dafbe1;--orange:#bc4c00;--orangebg:#fff1e5;--blue:#0969da;--bluebg:#ddf4ff}
+@media (prefers-color-scheme: dark){svg{--bg:#0d1117;--panel:#161b22;--border:#3d444d;--text:#e6edf3;--muted:#9198a1;--line:#8b949e;--red:#ff7b72;--redbg:#3a1d21;--green:#3fb950;--greenbg:#12291b;--orange:#f0883e;--orangebg:#3a2614;--blue:#58a6ff;--bluebg:#0f2744}}
+text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;font-size:14px;fill:var(--text)}
+.mono{font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;font-size:13px}
+.small{font-size:12px}
+.code{font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;font-size:12px}
+.region{fill:none;stroke:var(--orange);stroke-width:1.5;stroke-dasharray:7 5}
+.band{fill:var(--bluebg)}
+.badge{fill:var(--blue)}
+.t-white{fill:#ffffff}
+.title{font-size:15px;font-weight:600}
+.step{font-size:11px;font-weight:700;letter-spacing:.08em}
+.b{font-weight:600}
+.muted{fill:var(--muted)}
+.t-red{fill:var(--red)}
+.t-green{fill:var(--green)}
+.t-orange{fill:var(--orange)}
+.t-blue{fill:var(--blue)}
+.bg{fill:var(--bg);stroke:var(--border)}
+.box{fill:var(--panel);stroke:var(--border)}
+.box-red{fill:var(--redbg);stroke:var(--red)}
+.box-green{fill:var(--greenbg);stroke:var(--green)}
+.box-orange{fill:var(--orangebg);stroke:var(--orange)}
+.box-blue{fill:var(--bluebg);stroke:var(--blue)}
+.pill{fill:var(--bg);stroke:var(--orange)}
+.life{stroke:var(--border);stroke-width:1.5;stroke-dasharray:4 4}
+.ln{stroke:var(--line);stroke-width:1.5;fill:none}
+.ln-red{stroke:var(--red);stroke-width:1.75;fill:none}
+.ln-green{stroke:var(--green);stroke-width:1.75;fill:none}
+.ln-orange{stroke:var(--orange);stroke-width:1.5;fill:none}
+.dash{stroke-dasharray:6 4}
+.clock{stroke:var(--orange);stroke-width:1.5;stroke-dasharray:3 4}
+.ah{fill:var(--line)}
+.ah-red{fill:var(--red)}
+.ah-green{fill:var(--green)}
+.ah-orange{fill:var(--orange)}
+</style>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="ah"/></marker><marker id="a-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="ah-red"/></marker><marker id="a-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="ah-green"/></marker><marker id="a-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="ah-orange"/></marker></defs>
+<rect class="bg" x="0.5" y="0.5" width="959" height="519" rx="12"/>
+<text x="24" y="34" class="title">Naive confirm, simplified from src/booking.ts</text>
+<text x="616" y="34" class="title">Actions in formal/tla/Booking.tla</text>
+<rect class="box" x="20" y="50" width="562" height="338" rx="10"/>
+<rect class="band" x="28" y="89" width="546" height="25" rx="6"/>
+<circle class="badge" cx="44" cy="101.5" r="10"/>
+<text x="44" y="105.5" class="small b t-white" text-anchor="middle">1</text>
+<rect class="box-blue" x="616" y="79.5" width="326" height="44" rx="8"/>
+<text x="630" y="97.5" class="mono b">1. ConfirmRead(s)</text>
+<text x="630" y="115.5" class="small muted">reads the seat and its version</text>
+<line class="ln" x1="576" y1="101.5" x2="612" y2="101.5" marker-end="url(#a)"/>
+<rect class="band" x="28" y="113" width="546" height="121" rx="6"/>
+<circle class="badge" cx="44" cy="173.5" r="10"/>
+<text x="44" y="177.5" class="small b t-white" text-anchor="middle">2</text>
+<rect class="box-blue" x="616" y="151.5" width="326" height="44" rx="8"/>
+<text x="630" y="169.5" class="mono b">2. ConfirmCheck(s)</text>
+<text x="630" y="187.5" class="small muted">checks the hold, sends the charge</text>
+<line class="ln" x1="576" y1="173.5" x2="612" y2="173.5" marker-end="url(#a)"/>
+<rect class="band" x="28" y="233" width="546" height="49" rx="6"/>
+<circle class="badge" cx="44" cy="257.5" r="10"/>
+<text x="44" y="261.5" class="small b t-white" text-anchor="middle">3</text>
+<rect class="box-blue" x="616" y="235.5" width="326" height="44" rx="8"/>
+<text x="630" y="253.5" class="mono b">3. ConfirmReceive / ConfirmTimeout</text>
+<text x="630" y="271.5" class="small muted">the answer arrives, or a 504</text>
+<line class="ln" x1="576" y1="257.5" x2="612" y2="257.5" marker-end="url(#a)"/>
+<rect class="band" x="28" y="305" width="546" height="49" rx="6"/>
+<circle class="badge" cx="44" cy="329.5" r="10"/>
+<text x="44" y="333.5" class="small b t-white" text-anchor="middle">4</text>
+<rect class="box-blue" x="616" y="307.5" width="326" height="44" rx="8"/>
+<text x="630" y="325.5" class="mono b">4. ConfirmWrite(s)</text>
+<text x="630" y="343.5" class="small muted">compareAndSet with the version from step 1</text>
+<line class="ln" x1="576" y1="329.5" x2="612" y2="329.5" marker-end="url(#a)"/>
+<text x="62" y="82" class="code">async confirm(seatId, holdId, buyer) {</text>
+<text x="62" y="106" class="code">  const read = await store.get(seatId);</text>
+<text x="62" y="130" class="code">  const seat = read.value;</text>
+<text x="62" y="154" class="code">  if (seat.status === "sold") return replayOrReject(seat);</text>
+<text x="62" y="178" class="code">  if (seat.holdId !== holdId) return "no-hold";</text>
+<text x="62" y="202" class="code">  if (clock.now() &gt;= seat.expiresAt) return "hold-expired";</text>
+<text x="62" y="226" class="code">  const charge = gateway.charge({ idempotencyKey: holdId, … });</text>
+<text x="62" y="250" class="code">  const outcome = await withTimeout(charge, chargeTimeoutMs);</text>
+<text x="62" y="274" class="code">  if (outcome === "declined") return "payment-declined";</text>
+<text x="62" y="322" class="code">  const ok = await store.compareAndSet(seatId, read.version, sold);</text>
+<text x="62" y="346" class="code">  return ok ? ticket : "conflict";</text>
+<text x="62" y="370" class="code">}</text>
+<text x="779" y="141.5" class="small t-orange" text-anchor="middle">other buyers, Expire, Gateway, Crash</text>
+<text x="779" y="219.5" class="small t-orange" text-anchor="middle">other buyers, Expire, Gateway, Crash</text>
+<text x="779" y="297.5" class="small t-orange" text-anchor="middle">other buyers, Expire, Gateway, Crash</text>
+<rect class="box-red" x="20" y="412" width="920" height="92" rx="10"/>
+<text x="40" y="440" class="b">The bug window: step 2 sees a valid hold, but the seat is written only in step 4.</text>
+<text x="40" y="464">Between them, TLC tries every other action. It found an order where the gateway charges Ana, her hold</text>
+<text x="40" y="484">expires, and Ben's HoldWrite takes the seat, so step 4 fails with conflict after Ana has paid.</text>
+</svg>
