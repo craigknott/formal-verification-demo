@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 520" width="880" height="520" role="img" aria-labelledby="t d">
+<title id="t">Seat states before and after the fix</title>
+<desc id="d">Two state diagrams. Before: available, held, sold; confirm charges while the seat is held, and a held seat can expire. After: available, held, paying, sold; confirm first moves the seat to paying, which never expires; a timeout resends with the same key, a decline frees the seat, and recovery settles paying seats after a crash.</desc>
+<style>
+svg{--bg:#ffffff;--panel:#f6f8fa;--border:#d0d7de;--text:#1f2328;--muted:#59636e;--line:#6e7781;--red:#cf222e;--redbg:#ffebe9;--green:#1a7f37;--greenbg:#dafbe1;--orange:#bc4c00;--orangebg:#fff1e5;--blue:#0969da;--bluebg:#ddf4ff}
+@media (prefers-color-scheme: dark){svg{--bg:#0d1117;--panel:#161b22;--border:#3d444d;--text:#e6edf3;--muted:#9198a1;--line:#8b949e;--red:#ff7b72;--redbg:#3a1d21;--green:#3fb950;--greenbg:#12291b;--orange:#f0883e;--orangebg:#3a2614;--blue:#58a6ff;--bluebg:#0f2744}}
+text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;font-size:14px;fill:var(--text)}
+.mono{font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;font-size:13px}
+.small{font-size:12px}
+.code{font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;font-size:12px}
+.region{fill:none;stroke:var(--orange);stroke-width:1.5;stroke-dasharray:7 5}
+.band{fill:var(--bluebg)}
+.badge{fill:var(--blue)}
+.t-white{fill:#ffffff}
+.title{font-size:15px;font-weight:600}
+.step{font-size:11px;font-weight:700;letter-spacing:.08em}
+.b{font-weight:600}
+.muted{fill:var(--muted)}
+.t-red{fill:var(--red)}
+.t-green{fill:var(--green)}
+.t-orange{fill:var(--orange)}
+.t-blue{fill:var(--blue)}
+.bg{fill:var(--bg);stroke:var(--border)}
+.box{fill:var(--panel);stroke:var(--border)}
+.box-red{fill:var(--redbg);stroke:var(--red)}
+.box-green{fill:var(--greenbg);stroke:var(--green)}
+.box-orange{fill:var(--orangebg);stroke:var(--orange)}
+.box-blue{fill:var(--bluebg);stroke:var(--blue)}
+.pill{fill:var(--bg);stroke:var(--orange)}
+.life{stroke:var(--border);stroke-width:1.5;stroke-dasharray:4 4}
+.ln{stroke:var(--line);stroke-width:1.5;fill:none}
+.ln-red{stroke:var(--red);stroke-width:1.75;fill:none}
+.ln-green{stroke:var(--green);stroke-width:1.75;fill:none}
+.ln-orange{stroke:var(--orange);stroke-width:1.5;fill:none}
+.dash{stroke-dasharray:6 4}
+.clock{stroke:var(--orange);stroke-width:1.5;stroke-dasharray:3 4}
+.ah{fill:var(--line)}
+.ah-red{fill:var(--red)}
+.ah-green{fill:var(--green)}
+.ah-orange{fill:var(--orange)}
+</style>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="ah"/></marker><marker id="a-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="ah-red"/></marker><marker id="a-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="ah-green"/></marker><marker id="a-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="ah-orange"/></marker></defs>
+<rect class="bg" x="0.5" y="0.5" width="879" height="519" rx="12"/>
+<text x="24" y="36" class="title">Before the fix</text>
+<text x="140" y="36" class="small muted mono">src/booking.ts at commit 710a7c7</text>
+<rect class="box" x="54.0" y="76.0" width="112" height="40" rx="20.0"/>
+<text x="110" y="101" class="mono b" text-anchor="middle">available</text>
+<rect class="box" x="344.0" y="76.0" width="112" height="40" rx="20.0"/>
+<text x="400" y="101" class="mono b" text-anchor="middle">held</text>
+<rect class="box" x="714.0" y="76.0" width="112" height="40" rx="20.0"/>
+<text x="770" y="101" class="mono b" text-anchor="middle">sold</text>
+<line class="ln" x1="168" y1="96" x2="342" y2="96" marker-end="url(#a)"/>
+<text x="255" y="86" class="mono" text-anchor="middle">hold</text>
+<line class="ln-red" x1="458" y1="96" x2="712" y2="96" marker-end="url(#a-red)"/>
+<text x="585" y="86" class="mono t-red" text-anchor="middle">confirm</text>
+<text x="585" y="118" class="small t-red" text-anchor="middle">confirm charges the buyer while the seat is</text>
+<text x="585" y="134" class="small t-red" text-anchor="middle">still held, and a held seat can expire.</text>
+<path class="ln" d="M384,116 C368,162 432,162 416,119" marker-end="url(#a)"/>
+<text x="400" y="166" class="small muted" text-anchor="middle">expired: the next buyer's hold replaces it</text>
+<line class="life" x1="20" y1="200" x2="860" y2="200"/>
+<text x="24" y="236" class="title">After the fix</text>
+<text x="124" y="236" class="small muted mono">src/booking.ts at commit d112b98</text>
+<rect class="box" x="28.0" y="310.0" width="112" height="40" rx="20.0"/>
+<text x="84" y="335" class="mono b" text-anchor="middle">available</text>
+<rect class="box" x="240.0" y="310.0" width="112" height="40" rx="20.0"/>
+<text x="296" y="335" class="mono b" text-anchor="middle">held</text>
+<rect class="box-green" x="484.0" y="310.0" width="112" height="40" rx="20.0"/>
+<text x="540" y="335" class="mono b" text-anchor="middle">paying</text>
+<rect class="box" x="740.0" y="310.0" width="112" height="40" rx="20.0"/>
+<text x="796" y="335" class="mono b" text-anchor="middle">sold</text>
+<line class="ln" x1="142" y1="330" x2="238" y2="330" marker-end="url(#a)"/>
+<text x="190" y="320" class="mono" text-anchor="middle">hold</text>
+<line class="ln-green" x1="354" y1="330" x2="482" y2="330" marker-end="url(#a-green)"/>
+<text x="418" y="320" class="mono t-green" text-anchor="middle">confirm</text>
+<line class="ln" x1="598" y1="330" x2="738" y2="330" marker-end="url(#a)"/>
+<text x="668" y="320" class="mono" text-anchor="middle">charged</text>
+<path class="ln" d="M524,310 C506,258 574,258 556,308" marker-end="url(#a)"/>
+<text x="540" y="266" class="small muted" text-anchor="middle">timeout: send again with the same key</text>
+<path class="ln" d="M280,350 C264,396 328,396 312,353" marker-end="url(#a)"/>
+<text x="296" y="400" class="small muted" text-anchor="middle">expired: the next buyer's hold replaces it</text>
+<path class="ln" d="M540,350 C540,466 84,466 84,353" marker-end="url(#a)"/>
+<text x="312" y="460" class="small muted" text-anchor="middle">declined: the seat is free again</text>
+<rect class="box-green" x="612" y="364" width="248" height="108" rx="10"/>
+<text x="628" y="388" class="small b">A paying seat never expires</text>
+<text x="628" y="406" class="small">and cannot be held by anyone.</text>
+<text x="628" y="428" class="small">A retry joins the same charge.</text>
+<text x="628" y="450" class="small">After a crash, recover() settles</text>
+<text x="628" y="466" class="small">it before the server listens.</text>
+</svg>
