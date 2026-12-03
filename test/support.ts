@@ -1,9 +1,31 @@
 import { BookingService, type Seat } from "../src/booking.ts";
 import type { Clock } from "../src/clock.ts";
 import type { ChargeOutcome, ChargeRequest, PaymentGateway } from "../src/payments.ts";
-import { MemoryStore } from "../src/store.ts";
+import { MemoryStore, type Store, type Versioned } from "../src/store.ts";
 
 export const holdTtlMs = 60_000;
+
+export class SparseVersionStore<T> implements Store<T> {
+  readonly #records = new Map<string, Versioned<T>>();
+
+  async get(key: string): Promise<Versioned<T> | undefined> {
+    return this.#records.get(key);
+  }
+
+  async compareAndSet(key: string, expectedVersion: number, value: T): Promise<number | undefined> {
+    const currentVersion = this.#records.get(key)?.version ?? 0;
+    if (currentVersion !== expectedVersion) {
+      return undefined;
+    }
+    const version = currentVersion + 2;
+    this.#records.set(key, { value, version });
+    return version;
+  }
+
+  async entries(): Promise<ReadonlyArray<readonly [string, Versioned<T>]>> {
+    return [...this.#records];
+  }
+}
 
 export class ManualClock implements Clock {
   #now = 0;
@@ -17,8 +39,13 @@ export class ManualClock implements Clock {
   }
 }
 
-export function setup<G extends PaymentGateway>(gateway: G) {
-  const store = new MemoryStore<Seat>();
+export type SetupOptions = {
+  readonly store?: Store<Seat>;
+  readonly chargeTimeoutMs?: number;
+};
+
+export function setup<G extends PaymentGateway>(gateway: G, options: SetupOptions = {}) {
+  const store = options.store ?? new MemoryStore<Seat>();
   const clock = new ManualClock();
   const service = new BookingService({
     store,
@@ -26,7 +53,7 @@ export function setup<G extends PaymentGateway>(gateway: G) {
     clock,
     holdTtlMs,
     priceCents: 4_500,
-    chargeTimeoutMs: 1_000,
+    chargeTimeoutMs: options.chargeTimeoutMs ?? 1_000,
   });
   return { store, clock, gateway, service };
 }
@@ -58,13 +85,13 @@ export class ManualGateway implements PaymentGateway {
   }
 
   async received(idempotencyKey: string, calls = 1): Promise<void> {
-    for (let turn = 0; turn < 1_000; turn += 1) {
-      if (this.#waitingFor(idempotencyKey).length >= calls) {
-        return;
+    const deadline = Date.now() + 1_000;
+    while (this.#waitingFor(idempotencyKey).length < calls) {
+      if (Date.now() > deadline) {
+        throw new Error(`gateway never received ${calls} call(s) for ${idempotencyKey}`);
       }
       await new Promise((resolve) => setImmediate(resolve));
     }
-    throw new Error(`gateway never received ${calls} call(s) for ${idempotencyKey}`);
   }
 
   decide(idempotencyKey: string, outcome: ChargeOutcome): ChargeOutcome {
@@ -98,5 +125,30 @@ export class ManualGateway implements PaymentGateway {
 
   #waitingFor(idempotencyKey: string): WaitingCall[] {
     return this.#waiting.filter((call) => call.request.idempotencyKey === idempotencyKey);
+  }
+}
+
+export type ScriptStep = () => Promise<ChargeOutcome>;
+
+export function after<T>(ms: number, work: () => T): Promise<T> {
+  return new Promise((resolve) => setTimeout(resolve, ms)).then(work);
+}
+
+export class ScriptedGateway implements PaymentGateway {
+  readonly #steps: readonly ScriptStep[];
+  readonly #requests: ChargeRequest[] = [];
+
+  constructor(steps: readonly ScriptStep[]) {
+    this.#steps = steps;
+  }
+
+  charge(request: ChargeRequest): Promise<ChargeOutcome> {
+    const step = this.#steps[this.#requests.length] ?? (() => new Promise<ChargeOutcome>(() => undefined));
+    this.#requests.push(request);
+    return step();
+  }
+
+  requests(): readonly ChargeRequest[] {
+    return [...this.#requests];
   }
 }
