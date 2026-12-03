@@ -75,9 +75,9 @@ text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helveti
 <rect class="box-green" x="708" y="220" width="176" height="124" rx="10"/>
 <text x="722" y="244" class="step t-green">STEP 7</text>
 <text x="722" y="266" class="title">Run in CI</text>
-<text x="722" y="290" class="small muted">pnpm verify runs the</text>
-<text x="722" y="308" class="small muted">tests and the formal</text>
-<text x="722" y="326" class="small muted">checks on every push.</text>
+<text x="722" y="290" class="small muted">CI runs the tests and</text>
+<text x="722" y="308" class="small muted">formal checks on PRs</text>
+<text x="722" y="326" class="small muted">and pushes to main.</text>
 <line class="ln" x1="194" y1="86.0" x2="219" y2="86.0" marker-end="url(#a)"/>
 <line class="ln" x1="400" y1="86.0" x2="425" y2="86.0" marker-end="url(#a)"/>
 <line class="ln-green" x1="606" y1="86.0" x2="705" y2="86.0" marker-end="url(#a-green)"/>

@@ -32,8 +32,11 @@ The demo uses all three tools of the `formal-verification` skill:
 5. **Fix the code and the model together**, in one commit, then check again.
 6. **Test the checks.** A check that cannot fail proves nothing. Each property has a *witness*, a goal state that the
    checker must reach, and a *mutant*, a planted bug that the checker must catch.
-7. **Run in CI.** `pnpm verify` runs the typecheck, the tests, and all seven formal checks on every push and pull
-   request.
+7. **Run in CI.** GitHub Actions runs the typecheck, the tests, and all seven formal checks on every pull request and
+   every push to `main`. `pnpm verify` runs the same checks locally.
+
+After that, a reviewer from another model family compared the model with the code. It found two more bugs that the
+model could not show. See [What the independent review found](#what-the-independent-review-found).
 
 ## The service
 
@@ -68,7 +71,9 @@ These were confirmed before any model was written. The IDs are used in the code,
 S stands for safety (something bad never happens) and L for liveness (something good eventually happens).
 
 TLC checks the booking flow with 2 buyers, 1 seat, up to 2 holds and 2 confirm requests per buyer, and 1 server crash.
-Within those bounds it checks every possible order of events.
+Within those bounds it checks every order of the events that the model allows. The model leaves out a few client
+actions that the API accepts, for example a buyer who already has a ticket confirming again.
+[`formal/README.md`](formal/README.md) lists them.
 
 ## What TLC found in the first version
 
@@ -83,6 +88,9 @@ The charge takes time, and the seat stays in `held` while it runs. If the hold e
 buyer can take the seat. The version check then does its job: Ana's write fails, so the seat is not sold twice. But
 the gateway has already charged Ana, and she gets `409 conflict`.
 
+The charge times out after 2 seconds, so this happens when Ana confirms just before her hold expires. The diagram
+simplifies TLC's trace a little: in the trace, Ben reads the seat before the expiry and writes it after.
+
 TLC reported `Invariant PaymentKeepsSeat is violated` after exploring 4,253 states, with a trace of 12 states. The
 test `S3: a payment accepted after the hold expires still gets the seat` replays it on the real code.
 
@@ -93,6 +101,11 @@ test `S3: a payment accepted after the hold expires still gets the seat` replays
 This bug needs no race with another buyer. The gateway charges Ana, but the answer arrives after the request gave up.
 Her retry comes after the hold expired, so it is rejected. No request is left that will finish the sale or refund the
 money. TLC shows this as a run where the system stops with Ana charged and the seat not sold to her.
+
+The diagram shows one order that triggers the bug. In TLC's trace, Ana's retry reads the seat before the first
+request times out, and the hold expires before the retry checks it. The test
+`L3: a charge whose answer is lost to a timeout still sells the seat after the hold expires` replays the lost answer
+on the real code.
 
 ### Why the tests missed them
 
@@ -120,12 +133,16 @@ The fix in [`src/booking.ts`](src/booking.ts) adds one seat state, `paying`:
   never expires and cannot be held, so nobody can take it during the charge. This fixes S3.
 - **Retry until the gateway answers.** After a timeout, confirm sends the charge again with the same idempotency key.
   The gateway returns the first answer, so the buyer is still charged once (S2). A client retry that finds the seat
-  in `paying` joins the same charge instead of failing. This fixes L3.
+  in `paying` joins the same charge instead of failing. Confirm keeps waiting for the answers to earlier attempts
+  too, so a gateway that always answers after the timeout still completes it. This fixes L3.
 - **A decline frees the seat.** The seat goes back to `available`.
 - **Recover after a crash.** Before the server accepts requests, `recover()` finds every seat left in `paying` and
-  finishes its charge. Without this, a crash during a charge would break L3 again.
+  finishes its charge. Without this, a crash during a charge would break L3 again. This needs a durable store. The
+  demo's `MemoryStore` is lost when the process exits, so the crash test runs recovery on the same store object, as
+  the model assumes.
 
-The model changed in the same commit, so the model in each commit describes the code in that commit.
+The model changed in the same commit as the code. The independent review later found two places where the code still did
+not match it (see below).
 
 ## Results after the fix
 
@@ -147,19 +164,37 @@ L1 follows from L3, so it is not checked separately.
 [`formal/README.md`](formal/README.md) lists every property, the model-to-code map, each witness and mutant, and
 the full results.
 
+## What the independent review found
+
+After every check passed, a reviewer from another model family read the code against the model. It found two code
+bugs that TLC could not find, because the model already assumed the correct behavior:
+
+| Bug | What the model assumed | Fix |
+| --- | --- | --- |
+| Each charge attempt that timed out dropped its answer. A gateway that always answered after the timeout kept confirm retrying forever, which breaks L2 and L3. | A confirm receives the gateway's answer once the gateway has decided, whichever attempt it belongs to. | Confirm waits on every attempt it has sent. |
+| Confirm guessed the version of its own `paying` record as the read version plus 1. With a store that numbers versions differently, the buyer was charged, got `conflict`, and the seat stayed in `paying`. | A writer knows the version of its own write. | `compareAndSet` returns the new version, and confirm uses it. |
+
+Both bugs have regression tests in [`test/regressions.test.ts`](test/regressions.test.ts) that failed before the fix.
+The review also found claims in this README and the diagrams that went further than the evidence, and those are
+corrected.
+
+A model checker proves things about the model. Whether the code matches the model needs its own checks: the
+model-to-code map, tests that replay each trace, and a review that reads both.
+
 ## Branches and CI
 
 | Where | What it contains | CI |
 | --- | --- | --- |
 | Commits `dd77b7e` and `710a7c7` | The first version of the service, and a fix that hides hold ids from `GET /seats/:id`. | Not run. |
 | Commit `4f6f8d3` | The models. TLC finds the two bugs, and the S3 regression test fails. | [Fails on purpose](https://github.com/craigknott/formal-verification-demo/actions/runs/47019195647): `PaymentKeepsSeat` is violated, and 1 of 24 tests fails. |
-| Branch `fix/confirm-lost-payments` | The fix, the updated model, new tests, and this README. | Passes. |
+| Branch `fix/confirm-lost-payments` | The fix, the updated model, new tests, the fixes from the independent review, and this README. | Passes. |
 
 ## What is not verified
 
 - TLC and Alloy check only within their bounds. A bug that needs 3 buyers or 2 crashes would not show up.
-- The model is written by hand. Nothing checks mechanically that `src/booking.ts` matches it. The model-to-code map
-  and the regression tests are the link.
+- The model is written by hand. Nothing checks mechanically that `src/booking.ts` matches it. The model-to-code map,
+  the regression tests, and the review are the link.
+- The model leaves out some client actions that the API accepts, such as a confirm after the buyer has a ticket.
 - The store is in memory. A real deployment needs a durable database with an atomic compare-and-set.
 - The model has one server instance. Two instances running `recover()` at once are not covered.
 - Buyers are not authenticated. Anyone who knows a hold id and the buyer name can confirm it.

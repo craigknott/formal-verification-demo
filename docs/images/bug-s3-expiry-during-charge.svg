@@ -60,13 +60,14 @@ text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helveti
 <text x="360" y="128" class="mono">compareAndSet → held by Ana, v2</text>
 <line class="ln" x1="72" y1="186" x2="343" y2="186" marker-end="url(#a)"/>
 <text x="80" y="178" class="mono">POST …/confirm</text>
+<text x="200" y="178" class="small muted">just before expiry</text>
 <line class="ln" x1="352" y1="226" x2="613" y2="226" marker-end="url(#a)"/>
 <text x="360" y="218" class="mono">get → held by Ana, v2, not expired</text>
 <line class="ln" x1="352" y1="266" x2="803" y2="266" marker-end="url(#a)"/>
 <text x="360" y="258" class="mono">charge Ana, key = hold id</text>
 <line class="clock" x1="20" y1="312" x2="860" y2="312"/>
-<rect class="pill" x="337.79999999999995" y="298" width="294.40000000000003" height="28" rx="14"/>
-<text x="485" y="317" class="t-orange b" text-anchor="middle">60 seconds pass. Ana's hold expires.</text>
+<rect class="pill" x="334.1" y="298" width="301.8" height="28" rx="14"/>
+<text x="485" y="317" class="t-orange b" text-anchor="middle">Ana's hold expires during the charge.</text>
 <line class="ln" x1="192" y1="362" x2="343" y2="362" marker-end="url(#a)"/>
 <text x="200" y="354" class="mono">POST /holds</text>
 <line class="ln" x1="352" y1="402" x2="613" y2="402" marker-end="url(#a)"/>

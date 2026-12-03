@@ -50,11 +50,11 @@ text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helveti
 <text x="585" y="86" class="mono t-red" text-anchor="middle">confirm</text>
 <text x="585" y="118" class="small t-red" text-anchor="middle">confirm charges the buyer while the seat is</text>
 <text x="585" y="134" class="small t-red" text-anchor="middle">still held, and a held seat can expire.</text>
-<path class="ln" d="M400,116 C400,166 110,166 110,118" marker-end="url(#a)"/>
-<text x="255" y="174" class="small muted" text-anchor="middle">expires: free for the next hold</text>
+<path class="ln" d="M384,116 C368,162 432,162 416,119" marker-end="url(#a)"/>
+<text x="400" y="166" class="small muted" text-anchor="middle">expired: the next buyer's hold replaces it</text>
 <line class="life" x1="20" y1="200" x2="860" y2="200"/>
 <text x="24" y="236" class="title">After the fix</text>
-<text x="124" y="236" class="small muted mono">src/booking.ts at commit 3d74640</text>
+<text x="124" y="236" class="small muted mono">src/booking.ts at commit d5cb979</text>
 <rect class="box" x="28.0" y="310.0" width="112" height="40" rx="20.0"/>
 <text x="84" y="335" class="mono b" text-anchor="middle">available</text>
 <rect class="box" x="240.0" y="310.0" width="112" height="40" rx="20.0"/>
@@ -71,10 +71,10 @@ text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helveti
 <text x="668" y="320" class="mono" text-anchor="middle">charged</text>
 <path class="ln" d="M524,310 C506,258 574,258 556,308" marker-end="url(#a)"/>
 <text x="540" y="266" class="small muted" text-anchor="middle">timeout: send again with the same key</text>
-<path class="ln" d="M296,350 C296,392 110,392 110,353" marker-end="url(#a)"/>
-<text x="203" y="398" class="small muted" text-anchor="middle">expires</text>
-<path class="ln" d="M540,350 C540,450 60,450 60,353" marker-end="url(#a)"/>
-<text x="300" y="444" class="small muted" text-anchor="middle">declined: the seat is free again</text>
+<path class="ln" d="M280,350 C264,396 328,396 312,353" marker-end="url(#a)"/>
+<text x="296" y="400" class="small muted" text-anchor="middle">expired: the next buyer's hold replaces it</text>
+<path class="ln" d="M540,350 C540,466 84,466 84,353" marker-end="url(#a)"/>
+<text x="312" y="460" class="small muted" text-anchor="middle">declined: the seat is free again</text>
 <rect class="box-green" x="612" y="364" width="248" height="108" rx="10"/>
 <text x="628" y="388" class="small b">A paying seat never expires</text>
 <text x="628" y="406" class="small">and cannot be held by anyone.</text>
