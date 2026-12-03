@@ -72,7 +72,7 @@ export class BookingService {
   }
 
   async addSeat(seatId: string): Promise<boolean> {
-    return this.#store.compareAndSet(seatId, 0, { status: "available" });
+    return (await this.#store.compareAndSet(seatId, 0, { status: "available" })) !== undefined;
   }
 
   async seat(seatId: string): Promise<Seat | undefined> {
@@ -94,7 +94,7 @@ export class BookingService {
       buyer,
       expiresAt: now + this.#holdTtlMs,
     };
-    if (!(await this.#store.compareAndSet(seatId, read.version, held))) {
+    if ((await this.#store.compareAndSet(seatId, read.version, held)) === undefined) {
       return { ok: false, reason: "conflict" };
     }
     return { ok: true, holdId: held.holdId, expiresAt: held.expiresAt };
@@ -121,10 +121,11 @@ export class BookingService {
       return { ok: false, reason: "hold-expired" };
     }
     const paying: PayingSeat = { status: "paying", holdId, buyer };
-    if (!(await this.#store.compareAndSet(seatId, read.version, paying))) {
+    const payingVersion = await this.#store.compareAndSet(seatId, read.version, paying);
+    if (payingVersion === undefined) {
       return { ok: false, reason: "conflict" };
     }
-    return this.#settle(seatId, read.version + 1, paying);
+    return this.#settle(seatId, payingVersion, paying);
   }
 
   async recover(): Promise<number> {
@@ -143,7 +144,7 @@ export class BookingService {
     const outcome = await this.#chargeUntilAnswered(holdId, buyer);
     const next: Seat =
       outcome === "charged" ? { status: "sold", holdId, buyer } : { status: "available" };
-    if (await this.#store.compareAndSet(seatId, version, next)) {
+    if ((await this.#store.compareAndSet(seatId, version, next)) !== undefined) {
       return outcome === "charged"
         ? { ok: true, ticket: { seatId, holdId, buyer } }
         : { ok: false, reason: "payment-declined" };
@@ -156,12 +157,13 @@ export class BookingService {
   }
 
   async #chargeUntilAnswered(holdId: string, buyer: string): Promise<ChargeOutcome> {
+    const attempts: Promise<ChargeOutcome>[] = [];
     for (;;) {
+      attempts.push(
+        this.#gateway.charge({ idempotencyKey: holdId, buyer, amountCents: this.#priceCents }),
+      );
       try {
-        return await withTimeout(
-          this.#gateway.charge({ idempotencyKey: holdId, buyer, amountCents: this.#priceCents }),
-          this.#chargeTimeoutMs,
-        );
+        return await withTimeout(Promise.race(attempts), this.#chargeTimeoutMs);
       } catch (error) {
         if (!(error instanceof GatewayTimeoutError)) {
           throw error;

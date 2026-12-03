@@ -87,22 +87,22 @@ Commit `3d74640` (the fixed confirm flow). Each model action is one atomic step 
 
 | Model | Code |
 | --- | --- |
-| `StartHold(b)`, `StartConfirm(b)` | A client sends `POST /seats/:id/holds` or `POST /seats/:id/holds/:holdId/confirm`, only while the server is up. A client may confirm again at any time, which covers a retry after a timeout. |
+| `StartHold(b)`, `StartConfirm(b)` | A client sends `POST /seats/:id/holds` or `POST /seats/:id/holds/:holdId/confirm`, only while the server is up. A client may confirm again while an earlier confirm is still running, which covers a retry after a timeout. The model leaves out some client actions; see "What stays unverified". |
 | `HoldRead(b)` | `src/booking.ts:83`: `store.get` in `hold`. |
-| `HoldWrite(b)` | `src/booking.ts:87-100`: the clock check in `isFree` (`src/booking.ts:174-176`), then `compareAndSet` to `held`. |
+| `HoldWrite(b)` | `src/booking.ts:87-100`: the clock check in `isFree` (`src/booking.ts:176-178`), then `compareAndSet` to `held`. |
 | `ConfirmRead(s)` | `src/booking.ts:104`: `store.get` in `confirm`. |
-| `ConfirmCheck(s)` | `src/booking.ts:105-127`: the replay of a sold seat, the retry of a seat in `paying`, the owner and expiry checks, then `compareAndSet` to `paying`. |
-| `ConfirmCharge(s)` | `src/booking.ts:158-164`: `#chargeUntilAnswered` sends the charge. The idempotency key is the hold id. |
-| `ConfirmResend(s)` | `src/booking.ts:165-169`: after `GatewayTimeoutError`, send the charge again with the same key. |
-| `ConfirmReceive(s)` | `src/booking.ts:161`: the gateway answer arrives. |
-| `ConfirmSettle(s)` | `src/booking.ts:141-150`: `compareAndSet` to `sold` or, on a decline, back to `available`. |
-| `ConfirmReread(s)` | `src/booking.ts:151-155`: after a failed `compareAndSet`, read the seat and return the ticket if it is sold under this hold. |
-| `RecoverRead`, then the `Recovery` slot | `src/booking.ts:130-139`: `recover` scans the store and runs `#settle` for each seat in `paying`. The `Recovery` slot reuses `ConfirmCharge` to `ConfirmReread`. |
+| `ConfirmCheck(s)` | `src/booking.ts:105-128`: the replay of a sold seat, the retry of a seat in `paying`, the owner and expiry checks, then `compareAndSet` to `paying`, which returns the version of the `paying` record. |
+| `ConfirmCharge(s)` | `src/booking.ts:159-164`: `#chargeUntilAnswered` sends the charge. The idempotency key is the hold id. |
+| `ConfirmResend(s)` | `src/booking.ts:165-172`: after `GatewayTimeoutError`, send the charge again with the same key. Earlier attempts stay in `attempts`. |
+| `ConfirmReceive(s)` | `src/booking.ts:166`: `Promise.race(attempts)` returns the first answer to any attempt sent so far. The model enables this step as soon as the gateway has decided, so the code must not drop the answer of an attempt that timed out. |
+| `ConfirmSettle(s)` | `src/booking.ts:142-151`: `compareAndSet` to `sold` or, on a decline, back to `available`. |
+| `ConfirmReread(s)` | `src/booking.ts:152-156`: after a failed `compareAndSet`, read the seat and return the ticket if it is sold under this hold. |
+| `RecoverRead`, then the `Recovery` slot | `src/booking.ts:131-140`: `recover` scans the store and runs `#settle` for each seat in `paying`. The `Recovery` slot reuses `ConfirmCharge` to `ConfirmReread`. |
 | `RecoverDone` | `src/main.ts:23`: the server awaits `recover` before it listens. |
 | `Gateway(h)` | `src/payments.ts:36-48`: the gateway decides an idempotency key once. |
 | `Expire` | The clock passes the hold's `expiresAt`. Only a `held` seat expires: `isFree` ignores `paying`. |
 | `Crash` | The process dies, and recovery runs before new requests. `MemoryStore` stands in for a database that survives. |
-| `fresh` in `hread` and `rd` | `src/store.ts:19-26`. `compareAndSet` succeeds exactly when no write happened since the read, because versions only increase. The model keeps that fact instead of the version number. |
+| `fresh` in `hread` and `rd` | `src/store.ts:19-27`. `compareAndSet` succeeds exactly when no write happened since the read, because versions only increase. On success it returns the new version, so a writer knows the version of its own write and stays fresh. The model keeps those facts instead of the version number. |
 
 Two abstractions keep the model small, and neither removes a behavior that a property can observe:
 
@@ -186,20 +186,42 @@ a `violation` row, and every check failed as it should. The copies were then del
 | P1 | Off by one: `i ≤ total % parts`. | The build fails: the `decide` example finds the parts are wrong, and the sum proof no longer goes through. |
 | P2 | The whole remainder goes to the first person. | `splitCents_fair` fails (`omega` finds a counterexample). The sum proof also stops, because its rewrite lemma no longer matches the changed definition, although this mutant still adds up. |
 
+## Independent review
+
+After every check passed, a reviewer from another model family compared the code with the model. It found two
+code bugs that TLC could not find, because the model already assumed the correct behavior. Each now has a regression
+test that failed before the fix.
+
+| Finding | Why TLC missed it | Fix | Regression test |
+| --- | --- | --- | --- |
+| The charge retry dropped the answer of each attempt that timed out. A gateway whose answers always arrive after the timeout kept confirm and recovery retrying forever, which breaks L2 and L3. | `ConfirmReceive` is enabled as soon as the gateway decides, whichever attempt the answer belongs to. | `#chargeUntilAnswered` waits on every attempt it sent. | `L2, L3: a gateway that always answers after the timeout still completes the confirm` |
+| Confirm guessed the version of its `paying` record as the read version plus 1. With a store that numbers versions differently, the final `compareAndSet` failed: the buyer was charged, got `conflict`, and the seat stayed in `paying`. | The `fresh` flag assumes that a writer knows the version of its own write. | `compareAndSet` returns the new version, and confirm uses it. | `L3: confirm settles with the version the store returns, not a guessed one` |
+
+The review also found that the L3 regression test never timed out, so it did not replay the L3 trace. The test
+`L3: a charge whose answer is lost to a timeout still sells the seat after the hold expires` now does. It fails on
+the naive code with `GatewayTimeoutError`. The other findings corrected claims in the README and the diagrams.
+
 ## What stays unverified
 
 - TLC and Alloy results hold only within the bounds above: 2 buyers, 1 seat, 2 holds and 2 confirms per buyer, and
   1 crash for TLA+, and scope 3 for Alloy. A bug that needs a third buyer or a second crash would not show up.
 - The model is written by hand from the code. Nothing checks mechanically that `src/booking.ts` matches it. The map
   above, the regression tests, and the property-based test are the links between them.
-- The model treats each store call as atomic and the store as durable. `MemoryStore` is atomic within one process
-  but loses everything on restart. A real deployment needs a database with an atomic compare-and-set.
+- The model treats each store call as atomic and the store and gateway as durable. `MemoryStore` is atomic within
+  one process but loses everything on restart. `src/main.ts` starts with a new `MemoryStore` and a new
+  `FakeGateway`, so after a real restart `recover` finds nothing. The crash test runs recovery on the same store and
+  gateway objects, as the model assumes. A real deployment needs a durable database with an atomic compare-and-set
+  that returns the new version.
 - One server instance. With two instances, `recover` could run while another instance serves the same seat. The
   model does not cover that.
 - Gateway errors other than a timeout make `confirm` throw, and the seat stays in `paying` until the next restart
   runs `recover`. L3 does not cover that case.
-- `#chargeUntilAnswered` retries without a limit or a backoff. That matches the fairness assumption ("the gateway
-  eventually answers"), but a gateway that never answers keeps the request open.
+- `#chargeUntilAnswered` retries without a limit or a backoff, and it keeps waiting on every attempt it sent. It
+  ends when the gateway answers any attempt, which matches the fairness assumption ("the gateway eventually
+  answers"). A gateway that never answers keeps the request open.
+- The model leaves out some client actions that the HTTP API accepts. A buyer who has a ticket sends no more holds
+  or confirms. A buyer does not start a hold while one of their confirms is running, and does not confirm while
+  their own hold request is running. TLC does not check these orders.
 - Buyers are not authenticated. Anyone who knows a hold id and the buyer name can confirm it.
 - The Lean proof is about natural numbers. `splitCents` in TypeScript uses floating-point `Math.floor` and `%` on
   safe integers, which the property-based test samples but does not prove.

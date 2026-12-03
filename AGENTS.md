@@ -5,7 +5,8 @@ A small ticket-booking HTTP service. It exists to demonstrate formal verificatio
 ## Layout
 
 - `src/booking.ts`: seat holds and the confirm flow. Holds expire; confirm charges the buyer and sells the seat.
-- `src/store.ts`: async versioned store; `get` and `compareAndSet` are each atomic.
+- `src/store.ts`: async versioned store; `get` and `compareAndSet` are each atomic, and `compareAndSet` returns the
+  new version.
 - `src/payments.ts`: payment gateway interface, an idempotent fake gateway, and the charge timeout.
 - `src/server.ts`, `src/main.ts`: HTTP API on `node:http`.
 - `src/access.ts`: who may refund a ticket.
