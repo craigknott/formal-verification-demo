@@ -1,11 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Clock } from "./clock.ts";
-import {
-  GatewayTimeoutError,
-  withTimeout,
-  type ChargeOutcome,
-  type PaymentGateway,
-} from "./payments.ts";
+import type { ChargeOutcome, PaymentGateway } from "./payments.ts";
 import type { Store } from "./store.ts";
 
 export type Seat =
@@ -159,18 +154,18 @@ export class BookingService {
   async #chargeUntilAnswered(holdId: string, buyer: string): Promise<ChargeOutcome> {
     const request = { idempotencyKey: holdId, buyer, amountCents: this.#priceCents };
     const answer = Promise.withResolvers<ChargeOutcome>();
-    for (;;) {
+    const send = () => {
       new Promise<ChargeOutcome>((attempt) => attempt(this.#gateway.charge(request))).then(
         answer.resolve,
         () => undefined,
       );
-      try {
-        return await withTimeout(answer.promise, this.#chargeTimeoutMs);
-      } catch (error) {
-        if (!(error instanceof GatewayTimeoutError)) {
-          throw error;
-        }
-      }
+    };
+    send();
+    const resend = setInterval(send, this.#chargeTimeoutMs);
+    try {
+      return await answer.promise;
+    } finally {
+      clearInterval(resend);
     }
   }
 }

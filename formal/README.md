@@ -88,16 +88,16 @@ Commit `fa8e993` (the fixed confirm flow, with the review fixes). Each model act
 | Model | Code |
 | --- | --- |
 | `StartHold(b)`, `StartConfirm(b)` | A client sends `POST /seats/:id/holds` or `POST /seats/:id/holds/:holdId/confirm`, only while the server is up. A client may confirm again while an earlier confirm is still running, which covers a retry after a timeout. The model leaves out some client actions; see "What stays unverified". |
-| `HoldRead(b)` | `src/booking.ts:83`: `store.get` in `hold`. |
-| `HoldWrite(b)` | `src/booking.ts:87-100`: the clock check in `isFree` (`src/booking.ts:176-178`), then `compareAndSet` to `held`. |
-| `ConfirmRead(s)` | `src/booking.ts:104`: `store.get` in `confirm`. |
-| `ConfirmCheck(s)` | `src/booking.ts:105-128`: the replay of a sold seat, the retry of a seat in `paying`, the owner and expiry checks, then `compareAndSet` to `paying`, which returns the version of the `paying` record. |
-| `ConfirmCharge(s)` | `src/booking.ts:159-166`: `#chargeUntilAnswered` sends the charge. The idempotency key is the hold id. A call that throws or fails counts as no answer. |
-| `ConfirmResend(s)` | `src/booking.ts:167-173`: after `GatewayTimeoutError`, send the charge again with the same key. Earlier attempts can still answer. |
-| `ConfirmReceive(s)` | `src/booking.ts:163-168`: the first attempt that answers resolves `answer`, which ends the wait. The model enables this step as soon as the gateway has decided, so the code must not drop the answer of an attempt that timed out. |
-| `ConfirmSettle(s)` | `src/booking.ts:142-151`: `compareAndSet` to `sold` or, on a decline, back to `available`. |
-| `ConfirmReread(s)` | `src/booking.ts:152-156`: after a failed `compareAndSet`, read the seat and return the ticket if it is sold under this hold. |
-| `RecoverRead`, then the `Recovery` slot | `src/booking.ts:131-140`: `recover` scans the store and runs `#settle` for each seat in `paying`. The `Recovery` slot reuses `ConfirmCharge` to `ConfirmReread`. |
+| `HoldRead(b)` | `src/booking.ts:78`: `store.get` in `hold`. |
+| `HoldWrite(b)` | `src/booking.ts:82-95`: the clock check in `isFree` (`src/booking.ts:174`), then `compareAndSet` to `held`. |
+| `ConfirmRead(s)` | `src/booking.ts:99`: `store.get` in `confirm`. |
+| `ConfirmCheck(s)` | `src/booking.ts:100-123`: the replay of a sold seat, the retry of a seat in `paying`, the owner and expiry checks, then `compareAndSet` to `paying`, which returns the version of the `paying` record. |
+| `ConfirmCharge(s)` | `src/booking.ts:154-163`: `#chargeUntilAnswered` sends the charge. The idempotency key is the hold id. A call that throws or fails counts as no answer. |
+| `ConfirmResend(s)` | `src/booking.ts:164`: every `chargeTimeoutMs` until an answer arrives, `setInterval` sends the charge again with the same key. Earlier attempts can still answer. |
+| `ConfirmReceive(s)` | `src/booking.ts:158-159` and `166`: the first attempt that answers resolves `answer`, and `await answer.promise` ends the wait. The model enables this step as soon as the gateway has decided, so the code must not drop the answer of an attempt that is slower than the timeout. |
+| `ConfirmSettle(s)` | `src/booking.ts:137-146`: `compareAndSet` to `sold` or, on a decline, back to `available`. |
+| `ConfirmReread(s)` | `src/booking.ts:147-151`: after a failed `compareAndSet`, read the seat and return the ticket if it is sold under this hold. |
+| `RecoverRead`, then the `Recovery` slot | `src/booking.ts:126-135`: `recover` scans the store and runs `#settle` for each seat in `paying`. The `Recovery` slot reuses `ConfirmCharge` to `ConfirmReread`. |
 | `RecoverDone` | `src/main.ts:23`: the server awaits `recover` before it listens. |
 | `Gateway(h)` | `src/payments.ts:36-48`: the gateway decides an idempotency key once. |
 | `Expire` | The clock passes the hold's `expiresAt`. Only a `held` seat expires: `isFree` ignores `paying`. |
@@ -211,6 +211,11 @@ attempt that throws or fails counts as no answer. The tests
 `L2, L3: a gateway call that throws or fails at once does not stop the retry` and
 `L2, L3: a late error from an earlier attempt does not abort a later attempt that succeeds` failed before that
 change.
+
+A second re-check found that each timeout still added one listener to the shared promise, so a gateway that kept
+failing made memory grow until an answer arrived. The code now awaits the answer once and sends each resend from a
+`setInterval` timer, which it clears when the answer arrives. A probe with 50 failed calls before a success counted
+51 listeners before the change and none after it. This last change was not re-checked by the reviewer.
 
 ## What stays unverified
 
