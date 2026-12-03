@@ -54,7 +54,7 @@ text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helveti
 <text x="400" y="166" class="small muted" text-anchor="middle">expired: the next buyer's hold replaces it</text>
 <line class="life" x1="20" y1="200" x2="860" y2="200"/>
 <text x="24" y="236" class="title">After the fix</text>
-<text x="124" y="236" class="small muted mono">src/booking.ts at commit d5cb979</text>
+<text x="124" y="236" class="small muted mono">src/booking.ts at commit fa8e993</text>
 <rect class="box" x="28.0" y="310.0" width="112" height="40" rx="20.0"/>
 <text x="84" y="335" class="mono b" text-anchor="middle">available</text>
 <rect class="box" x="240.0" y="310.0" width="112" height="40" rx="20.0"/>

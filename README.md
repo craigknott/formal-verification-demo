@@ -13,7 +13,7 @@ The demo uses all three tools of the `formal-verification` skill:
 
 | Tool | What it checks here | Kind of result |
 | --- | --- | --- |
-| TLA+, checked by TLC | Every order of holds, confirms, hold expiry, client retries, slow payments, and a server crash | No violation within the bounds |
+| TLA+, checked by TLC | Every order the model allows of holds, confirms, hold expiry, client retries, slow payments, and a server crash | No violation within the bounds |
 | Alloy | Every small combination of orgs, staff roles, events, and tickets, against the refund rules | No counterexample within the scope |
 | Lean | The group payment split adds up and stays fair | A proof for every input |
 
@@ -121,7 +121,8 @@ property-based test was added later that runs random interleavings of the real c
 | TLC | S3 violated in under a second. L3 violated in 3 seconds. |
 
 Random testing can find this kind of bug, but only if its scheduler can produce the bad order, and nothing tells you
-when it cannot. TLC checks every order within the bounds, and it prints the steps that lead to each violation.
+when it cannot. TLC checks every order that the model allows within the bounds, and it prints the steps that lead to
+each violation.
 
 ## The fix
 
@@ -133,8 +134,9 @@ The fix in [`src/booking.ts`](src/booking.ts) adds one seat state, `paying`:
   never expires and cannot be held, so nobody can take it during the charge. This fixes S3.
 - **Retry until the gateway answers.** After a timeout, confirm sends the charge again with the same idempotency key.
   The gateway returns the first answer, so the buyer is still charged once (S2). A client retry that finds the seat
-  in `paying` joins the same charge instead of failing. Confirm keeps waiting for the answers to earlier attempts
-  too, so a gateway that always answers after the timeout still completes it. This fixes L3.
+  in `paying` joins the same charge instead of failing. Any attempt that answers ends the wait, even one that
+  timed out earlier, so a gateway that always answers late still completes it. A failed attempt counts as no
+  answer. This fixes L3.
 - **A decline frees the seat.** The seat goes back to `available`.
 - **Recover after a crash.** Before the server accepts requests, `recover()` finds every seat left in `paying` and
   finishes its charge. Without this, a crash during a charge would break L3 again. This needs a durable store. The
@@ -171,12 +173,14 @@ bugs that TLC could not find, because the model already assumed the correct beha
 
 | Bug | What the model assumed | Fix |
 | --- | --- | --- |
-| Each charge attempt that timed out dropped its answer. A gateway that always answered after the timeout kept confirm retrying forever, which breaks L2 and L3. | A confirm receives the gateway's answer once the gateway has decided, whichever attempt it belongs to. | Confirm waits on every attempt it has sent. |
+| Each charge attempt that timed out dropped its answer. A gateway that always answered after the timeout kept confirm retrying forever, which breaks L2 and L3. | A confirm receives the gateway's answer once the gateway has decided, whichever attempt it belongs to. | Any attempt that answers ends the wait. A failed attempt counts as no answer. |
 | Confirm guessed the version of its own `paying` record as the read version plus 1. With a store that numbers versions differently, the buyer was charged, got `conflict`, and the seat stayed in `paying`. | A writer knows the version of its own write. | `compareAndSet` returns the new version, and confirm uses it. |
 
 Both bugs have regression tests in [`test/regressions.test.ts`](test/regressions.test.ts) that failed before the fix.
 The review also found claims in this README and the diagrams that went further than the evidence, and those are
-corrected.
+corrected. A re-check of the fixes found that the first version of the retry fix let one failed attempt stop the
+retry or end it with an error. Two more tests cover that, and [`formal/README.md`](formal/README.md) has the
+details.
 
 A model checker proves things about the model. Whether the code matches the model needs its own checks: the
 model-to-code map, tests that replay each trace, and a review that reads both.
@@ -187,7 +191,7 @@ model-to-code map, tests that replay each trace, and a review that reads both.
 | --- | --- | --- |
 | Commits `dd77b7e` and `710a7c7` | The first version of the service, and a fix that hides hold ids from `GET /seats/:id`. | Not run. |
 | Commit `4f6f8d3` | The models. TLC finds the two bugs, and the S3 regression test fails. | [Fails on purpose](https://github.com/craigknott/formal-verification-demo/actions/runs/47019195647): `PaymentKeepsSeat` is violated, and 1 of 24 tests fails. |
-| Branch `fix/confirm-lost-payments` | The fix, the updated model, new tests, the fixes from the independent review, and this README. | Passes. |
+| Branch `fix/confirm-lost-payments` | The fix, the updated model, new tests, the fixes from the independent review, and this README. | `pnpm verify` passes locally. See the pull request for CI. |
 
 ## What is not verified
 

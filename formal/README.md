@@ -83,7 +83,7 @@ Scope: up to 3 atoms of each signature.
 
 ## Model-to-code map
 
-Commit `d5cb979` (the fixed confirm flow, with the review fixes). Each model action is one atomic step of the code.
+Commit `fa8e993` (the fixed confirm flow, with the review fixes). Each model action is one atomic step of the code.
 
 | Model | Code |
 | --- | --- |
