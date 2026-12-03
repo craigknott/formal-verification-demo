@@ -190,7 +190,7 @@ model-to-code map, tests that replay each trace, and a review that reads both.
 | Where | What it contains | CI |
 | --- | --- | --- |
 | Commits `dd77b7e` and `710a7c7` | The first version of the service, and a fix that hides hold ids from `GET /seats/:id`. | Not run. |
-| Commit `4f6f8d3` | The models. TLC finds the two bugs, and the S3 regression test fails. | [Fails on purpose](https://github.com/craigknott/formal-verification-demo/actions/runs/47019195647): `PaymentKeepsSeat` is violated, and 1 of 24 tests fails. |
+| Commit `4f6f8d3` | The models. TLC finds the two bugs, and the S3 regression test fails. | Fails on purpose: `PaymentKeepsSeat` is violated, and 1 of 24 tests fails. |
 | Branch `fix/confirm-lost-payments` | The fix, the updated model, new tests, the fixes from the independent review, and this README. | `pnpm verify` passes locally. See the pull request for CI. |
 
 ## What is not verified
