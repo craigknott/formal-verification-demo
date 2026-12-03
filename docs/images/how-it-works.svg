@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 372" width="900" height="372" role="img" aria-labelledby="t d">
+<title id="t">How the demo works</title>
+<desc id="d">Flow diagram. 1 Confirm properties, 2 model the code, 3 check the model. On a violation: 4 replay the trace as a failing test, 5 fix the code and the model together, then check again. With no violation: 6 test the checks with witnesses and planted bugs, 7 run everything in CI.</desc>
+<style>
+svg{--bg:#ffffff;--panel:#f6f8fa;--border:#d0d7de;--text:#1f2328;--muted:#59636e;--line:#6e7781;--red:#cf222e;--redbg:#ffebe9;--green:#1a7f37;--greenbg:#dafbe1;--orange:#bc4c00;--orangebg:#fff1e5;--blue:#0969da;--bluebg:#ddf4ff}
+@media (prefers-color-scheme: dark){svg{--bg:#0d1117;--panel:#161b22;--border:#3d444d;--text:#e6edf3;--muted:#9198a1;--line:#8b949e;--red:#ff7b72;--redbg:#3a1d21;--green:#3fb950;--greenbg:#12291b;--orange:#f0883e;--orangebg:#3a2614;--blue:#58a6ff;--bluebg:#0f2744}}
+text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;font-size:14px;fill:var(--text)}
+.mono{font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;font-size:13px}
+.small{font-size:12px}
+.title{font-size:15px;font-weight:600}
+.step{font-size:11px;font-weight:700;letter-spacing:.08em}
+.b{font-weight:600}
+.muted{fill:var(--muted)}
+.t-red{fill:var(--red)}
+.t-green{fill:var(--green)}
+.t-orange{fill:var(--orange)}
+.t-blue{fill:var(--blue)}
+.bg{fill:var(--bg);stroke:var(--border)}
+.box{fill:var(--panel);stroke:var(--border)}
+.box-red{fill:var(--redbg);stroke:var(--red)}
+.box-green{fill:var(--greenbg);stroke:var(--green)}
+.box-orange{fill:var(--orangebg);stroke:var(--orange)}
+.box-blue{fill:var(--bluebg);stroke:var(--blue)}
+.pill{fill:var(--bg);stroke:var(--orange)}
+.life{stroke:var(--border);stroke-width:1.5;stroke-dasharray:4 4}
+.ln{stroke:var(--line);stroke-width:1.5;fill:none}
+.ln-red{stroke:var(--red);stroke-width:1.75;fill:none}
+.ln-green{stroke:var(--green);stroke-width:1.75;fill:none}
+.ln-orange{stroke:var(--orange);stroke-width:1.5;fill:none}
+.dash{stroke-dasharray:6 4}
+.clock{stroke:var(--orange);stroke-width:1.5;stroke-dasharray:3 4}
+.ah{fill:var(--line)}
+.ah-red{fill:var(--red)}
+.ah-green{fill:var(--green)}
+.ah-orange{fill:var(--orange)}
+</style>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="ah"/></marker><marker id="a-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="ah-red"/></marker><marker id="a-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="ah-green"/></marker><marker id="a-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="ah-orange"/></marker></defs>
+<rect class="bg" x="0.5" y="0.5" width="899" height="371" rx="12"/>
+<rect class="box-blue" x="16" y="16" width="176" height="140" rx="10"/>
+<text x="30" y="40" class="step t-blue">STEP 1</text>
+<text x="30" y="62" class="title">Confirm properties</text>
+<text x="30" y="86" class="small muted">Plain-language rules,</text>
+<text x="30" y="104" class="small muted">agreed before any</text>
+<text x="30" y="122" class="small muted">model is written.</text>
+<rect class="box-blue" x="222" y="16" width="176" height="140" rx="10"/>
+<text x="236" y="40" class="step t-blue">STEP 2</text>
+<text x="236" y="62" class="title">Model the code</text>
+<text x="236" y="86" class="small muted">One step per await.</text>
+<text x="236" y="104" class="small muted">Expiry, retries, and</text>
+<text x="236" y="122" class="small muted">crashes can happen</text>
+<text x="236" y="140" class="small muted">between any two.</text>
+<rect class="box-blue" x="428" y="16" width="176" height="140" rx="10"/>
+<text x="442" y="40" class="step t-blue">STEP 3</text>
+<text x="442" y="62" class="title">Check the model</text>
+<text x="442" y="86" class="small muted">TLC: interleavings</text>
+<text x="442" y="104" class="small muted">Alloy: data shapes</text>
+<text x="442" y="122" class="small muted">Lean: all inputs</text>
+<rect class="box-green" x="708" y="16" width="176" height="140" rx="10"/>
+<text x="722" y="40" class="step t-green">STEP 6</text>
+<text x="722" y="62" class="title">Test the checks</text>
+<text x="722" y="86" class="small muted">Witnesses reach goal</text>
+<text x="722" y="104" class="small muted">states. Planted bugs</text>
+<text x="722" y="122" class="small muted">must be caught.</text>
+<rect class="box-red" x="428" y="220" width="176" height="124" rx="10"/>
+<text x="442" y="244" class="step t-red">STEP 4</text>
+<text x="442" y="266" class="title">Replay the trace</text>
+<text x="442" y="290" class="small muted">A test repeats the</text>
+<text x="442" y="308" class="small muted">steps on the real code,</text>
+<text x="442" y="326" class="small muted">and it fails.</text>
+<rect class="box-red" x="222" y="220" width="176" height="124" rx="10"/>
+<text x="236" y="244" class="step t-red">STEP 5</text>
+<text x="236" y="266" class="title">Fix code and model</text>
+<text x="236" y="290" class="small muted">Both in one commit.</text>
+<text x="236" y="308" class="small muted">Then check again.</text>
+<rect class="box-green" x="708" y="220" width="176" height="124" rx="10"/>
+<text x="722" y="244" class="step t-green">STEP 7</text>
+<text x="722" y="266" class="title">Run in CI</text>
+<text x="722" y="290" class="small muted">pnpm verify runs the</text>
+<text x="722" y="308" class="small muted">tests and the formal</text>
+<text x="722" y="326" class="small muted">checks on every push.</text>
+<line class="ln" x1="194" y1="86.0" x2="219" y2="86.0" marker-end="url(#a)"/>
+<line class="ln" x1="400" y1="86.0" x2="425" y2="86.0" marker-end="url(#a)"/>
+<line class="ln-green" x1="606" y1="86.0" x2="705" y2="86.0" marker-end="url(#a-green)"/>
+<text x="656.0" y="76.0" class="small t-green b" text-anchor="middle">no violation</text>
+<line class="ln-red" x1="516.0" y1="158" x2="516.0" y2="217" marker-end="url(#a-red)"/>
+<text x="526.0" y="193.0" class="small t-red b">violation: TLC prints the steps</text>
+<line class="ln-red" x1="426" y1="282.0" x2="401" y2="282.0" marker-end="url(#a-red)"/>
+<line class="ln-red" x1="310.0" y1="218" x2="310.0" y2="159" marker-end="url(#a-red)"/>
+<text x="300.0" y="193.0" class="small t-red b" text-anchor="end">update the model</text>
+<line class="ln-green" x1="796.0" y1="158" x2="796.0" y2="217" marker-end="url(#a-green)"/>
+</svg>

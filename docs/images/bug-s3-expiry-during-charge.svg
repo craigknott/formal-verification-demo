@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 720" width="880" height="720" role="img" aria-labelledby="t d">
+<title id="t">Bug S3: a hold expires during the charge</title>
+<desc id="d">Sequence diagram. Ana confirms her hold and seatlock sends the charge. While the gateway works, Ana's hold expires and Ben holds the seat. The gateway charges Ana, seatlock's compareAndSet fails because the version moved on, and Ana gets 409 conflict.</desc>
+<style>
+svg{--bg:#ffffff;--panel:#f6f8fa;--border:#d0d7de;--text:#1f2328;--muted:#59636e;--line:#6e7781;--red:#cf222e;--redbg:#ffebe9;--green:#1a7f37;--greenbg:#dafbe1;--orange:#bc4c00;--orangebg:#fff1e5;--blue:#0969da;--bluebg:#ddf4ff}
+@media (prefers-color-scheme: dark){svg{--bg:#0d1117;--panel:#161b22;--border:#3d444d;--text:#e6edf3;--muted:#9198a1;--line:#8b949e;--red:#ff7b72;--redbg:#3a1d21;--green:#3fb950;--greenbg:#12291b;--orange:#f0883e;--orangebg:#3a2614;--blue:#58a6ff;--bluebg:#0f2744}}
+text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;font-size:14px;fill:var(--text)}
+.mono{font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;font-size:13px}
+.small{font-size:12px}
+.title{font-size:15px;font-weight:600}
+.step{font-size:11px;font-weight:700;letter-spacing:.08em}
+.b{font-weight:600}
+.muted{fill:var(--muted)}
+.t-red{fill:var(--red)}
+.t-green{fill:var(--green)}
+.t-orange{fill:var(--orange)}
+.t-blue{fill:var(--blue)}
+.bg{fill:var(--bg);stroke:var(--border)}
+.box{fill:var(--panel);stroke:var(--border)}
+.box-red{fill:var(--redbg);stroke:var(--red)}
+.box-green{fill:var(--greenbg);stroke:var(--green)}
+.box-orange{fill:var(--orangebg);stroke:var(--orange)}
+.box-blue{fill:var(--bluebg);stroke:var(--blue)}
+.pill{fill:var(--bg);stroke:var(--orange)}
+.life{stroke:var(--border);stroke-width:1.5;stroke-dasharray:4 4}
+.ln{stroke:var(--line);stroke-width:1.5;fill:none}
+.ln-red{stroke:var(--red);stroke-width:1.75;fill:none}
+.ln-green{stroke:var(--green);stroke-width:1.75;fill:none}
+.ln-orange{stroke:var(--orange);stroke-width:1.5;fill:none}
+.dash{stroke-dasharray:6 4}
+.clock{stroke:var(--orange);stroke-width:1.5;stroke-dasharray:3 4}
+.ah{fill:var(--line)}
+.ah-red{fill:var(--red)}
+.ah-green{fill:var(--green)}
+.ah-orange{fill:var(--orange)}
+</style>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="ah"/></marker><marker id="a-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="ah-red"/></marker><marker id="a-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="ah-green"/></marker><marker id="a-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" class="ah-orange"/></marker></defs>
+<rect class="bg" x="0.5" y="0.5" width="879" height="719" rx="12"/>
+<line class="life" x1="70" y1="58" x2="70" y2="600"/>
+<rect class="box-blue" x="28.0" y="18" width="84" height="40" rx="8"/>
+<text x="70" y="44" class="b" text-anchor="middle">Ana</text>
+<line class="life" x1="190" y1="58" x2="190" y2="600"/>
+<rect class="box" x="148.0" y="18" width="84" height="40" rx="8"/>
+<text x="190" y="44" class="b" text-anchor="middle">Ben</text>
+<line class="life" x1="350" y1="58" x2="350" y2="600"/>
+<rect class="box" x="294.0" y="18" width="112" height="40" rx="8"/>
+<text x="350" y="44" class="b" text-anchor="middle">seatlock</text>
+<line class="life" x1="620" y1="58" x2="620" y2="600"/>
+<rect class="box" x="535.0" y="18" width="170" height="40" rx="8"/>
+<text x="620" y="44" class="b" text-anchor="middle">store: seat A1</text>
+<line class="life" x1="810" y1="58" x2="810" y2="600"/>
+<rect class="box" x="754.0" y="18" width="112" height="40" rx="8"/>
+<text x="810" y="44" class="b" text-anchor="middle">gateway</text>
+<rect class="box-orange" x="803" y="262" width="14" height="236" rx="3"/>
+<text x="793" y="386" class="small muted" text-anchor="end">charge in</text>
+<text x="793" y="402" class="small muted" text-anchor="end">progress</text>
+<line class="ln" x1="72" y1="96" x2="343" y2="96" marker-end="url(#a)"/>
+<text x="80" y="88" class="mono">POST /holds</text>
+<line class="ln" x1="352" y1="136" x2="613" y2="136" marker-end="url(#a)"/>
+<text x="360" y="128" class="mono">compareAndSet → held by Ana, v2</text>
+<line class="ln" x1="72" y1="186" x2="343" y2="186" marker-end="url(#a)"/>
+<text x="80" y="178" class="mono">POST …/confirm</text>
+<line class="ln" x1="352" y1="226" x2="613" y2="226" marker-end="url(#a)"/>
+<text x="360" y="218" class="mono">get → held by Ana, v2, not expired</text>
+<line class="ln" x1="352" y1="266" x2="803" y2="266" marker-end="url(#a)"/>
+<text x="360" y="258" class="mono">charge Ana, key = hold id</text>
+<line class="clock" x1="20" y1="312" x2="860" y2="312"/>
+<rect class="pill" x="337.79999999999995" y="298" width="294.40000000000003" height="28" rx="14"/>
+<text x="485" y="317" class="t-orange b" text-anchor="middle">60 seconds pass. Ana's hold expires.</text>
+<line class="ln" x1="192" y1="362" x2="343" y2="362" marker-end="url(#a)"/>
+<text x="200" y="354" class="mono">POST /holds</text>
+<line class="ln" x1="352" y1="402" x2="613" y2="402" marker-end="url(#a)"/>
+<text x="360" y="394" class="mono">get → held, but expired: free</text>
+<line class="ln" x1="352" y1="442" x2="613" y2="442" marker-end="url(#a)"/>
+<text x="360" y="434" class="mono">compareAndSet v2 → held by Ben, v3</text>
+<line class="ln-red dash" x1="808" y1="494" x2="357" y2="494" marker-end="url(#a-red)"/>
+<text x="798" y="486" class="mono t-red" text-anchor="end">charged: Ana has paid</text>
+<line class="ln-red" x1="352" y1="538" x2="613" y2="538" marker-end="url(#a-red)"/>
+<text x="360" y="530" class="mono t-red">compareAndSet v2 → sold ✗ (now v3)</text>
+<line class="ln-red" x1="348" y1="578" x2="77" y2="578" marker-end="url(#a-red)"/>
+<text x="80" y="570" class="mono t-red">409 conflict</text>
+<rect class="box-red" x="20" y="618" width="840" height="82" rx="10"/>
+<text x="40" y="648" class="b">Ana paid, and Ben holds the seat. The version check stopped a double sale, but too late to save the payment.</text>
+<text x="40" y="674"><tspan>TLC found this in under a second: </tspan><tspan class="mono">PaymentKeepsSeat</tspan><tspan> (S3) is violated by a 12-state trace.</tspan></text>
+</svg>
