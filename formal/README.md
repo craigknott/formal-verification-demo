@@ -92,9 +92,9 @@ Commit `d5cb979` (the fixed confirm flow, with the review fixes). Each model act
 | `HoldWrite(b)` | `src/booking.ts:87-100`: the clock check in `isFree` (`src/booking.ts:176-178`), then `compareAndSet` to `held`. |
 | `ConfirmRead(s)` | `src/booking.ts:104`: `store.get` in `confirm`. |
 | `ConfirmCheck(s)` | `src/booking.ts:105-128`: the replay of a sold seat, the retry of a seat in `paying`, the owner and expiry checks, then `compareAndSet` to `paying`, which returns the version of the `paying` record. |
-| `ConfirmCharge(s)` | `src/booking.ts:159-164`: `#chargeUntilAnswered` sends the charge. The idempotency key is the hold id. |
-| `ConfirmResend(s)` | `src/booking.ts:165-172`: after `GatewayTimeoutError`, send the charge again with the same key. Earlier attempts stay in `attempts`. |
-| `ConfirmReceive(s)` | `src/booking.ts:166`: `Promise.race(attempts)` returns the first answer to any attempt sent so far. The model enables this step as soon as the gateway has decided, so the code must not drop the answer of an attempt that timed out. |
+| `ConfirmCharge(s)` | `src/booking.ts:159-166`: `#chargeUntilAnswered` sends the charge. The idempotency key is the hold id. A call that throws or fails counts as no answer. |
+| `ConfirmResend(s)` | `src/booking.ts:167-173`: after `GatewayTimeoutError`, send the charge again with the same key. Earlier attempts can still answer. |
+| `ConfirmReceive(s)` | `src/booking.ts:163-168`: the first attempt that answers resolves `answer`, which ends the wait. The model enables this step as soon as the gateway has decided, so the code must not drop the answer of an attempt that timed out. |
 | `ConfirmSettle(s)` | `src/booking.ts:142-151`: `compareAndSet` to `sold` or, on a decline, back to `available`. |
 | `ConfirmReread(s)` | `src/booking.ts:152-156`: after a failed `compareAndSet`, read the seat and return the ticket if it is sold under this hold. |
 | `RecoverRead`, then the `Recovery` slot | `src/booking.ts:131-140`: `recover` scans the store and runs `#settle` for each seat in `paying`. The `Recovery` slot reuses `ConfirmCharge` to `ConfirmReread`. |
@@ -198,8 +198,19 @@ test that failed before the fix.
 | Confirm guessed the version of its `paying` record as the read version plus 1. With a store that numbers versions differently, the final `compareAndSet` failed: the buyer was charged, got `conflict`, and the seat stayed in `paying`. | The `fresh` flag assumes that a writer knows the version of its own write. | `compareAndSet` returns the new version, and confirm uses it. | `L3: confirm settles with the version the store returns, not a guessed one` |
 
 The review also found that the L3 regression test never timed out, so it did not replay the L3 trace. The test
-`L3: a charge whose answer is lost to a timeout still sells the seat after the hold expires` now does. It fails on
-the naive code with `GatewayTimeoutError`. The other findings corrected claims in the README and the diagrams.
+`L3: a charge whose answer is lost to a timeout still sells the seat after the hold expires` now has the gateway
+accept the charge and never answer the first attempt. The hold expires while the seat is `paying`, and the sale
+completes after the expiry through a resend. The test fails on the naive code with `GatewayTimeoutError`. The other
+findings corrected claims in the README and the diagrams.
+
+A re-check of these fixes found that the first version of the retry fix raced every attempt with
+`Promise.race`. One attempt that failed at once made every later race fail, a late error from an old attempt
+aborted a newer attempt that would have succeeded, a call that threw synchronously skipped the retry, and each
+resend added a handler to every pending attempt. Now each attempt that answers resolves one shared promise, and an
+attempt that throws or fails counts as no answer. The tests
+`L2, L3: a gateway call that throws or fails at once does not stop the retry` and
+`L2, L3: a late error from an earlier attempt does not abort a later attempt that succeeds` failed before that
+change.
 
 ## What stays unverified
 
@@ -214,11 +225,11 @@ the naive code with `GatewayTimeoutError`. The other findings corrected claims i
   that returns the new version.
 - One server instance. With two instances, `recover` could run while another instance serves the same seat. The
   model does not cover that.
-- Gateway errors other than a timeout make `confirm` throw, and the seat stays in `paying` until the next restart
-  runs `recover`. L3 does not cover that case.
-- `#chargeUntilAnswered` retries without a limit or a backoff, and it keeps waiting on every attempt it sent. It
-  ends when the gateway answers any attempt, which matches the fairness assumption ("the gateway eventually
-  answers"). A gateway that never answers keeps the request open.
+- The model has no gateway errors. The code treats a failed gateway call like a timeout: it waits for the timeout
+  and sends again with the same key. A gateway that keeps failing keeps the request open and the seat in `paying`.
+- `#chargeUntilAnswered` sends one attempt per timeout period, without a limit, and any attempt that answers ends
+  the wait. That matches the fairness assumption ("the gateway eventually answers"). A gateway that never answers
+  keeps the request open.
 - The model leaves out some client actions that the HTTP API accepts. A buyer who has a ticket sends no more holds
   or confirms. A buyer does not start a hold while one of their confirms is running, and does not confirm while
   their own hold request is running. TLC does not check these orders.

@@ -1,8 +1,16 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { BookingService, type Seat } from "../src/booking.ts";
-import { FakeGateway } from "../src/payments.ts";
-import { heldBy, holdTtlMs, ManualGateway, setup, SparseVersionStore } from "./support.ts";
+import { FakeGateway, GatewayTimeoutError } from "../src/payments.ts";
+import {
+  after,
+  heldBy,
+  holdTtlMs,
+  ManualGateway,
+  ScriptedGateway,
+  setup,
+  SparseVersionStore,
+} from "./support.ts";
 
 describe("counterexamples found by the TLA+ model", () => {
   test("S3: a payment accepted after the hold expires still gets the seat", async () => {
@@ -33,15 +41,18 @@ describe("counterexamples found by the TLA+ model", () => {
     const first = service.confirm("A1", anaHold, "ana");
     await gateway.received(anaHold);
     gateway.decide(anaHold, "charged");
-    const firstResult = await first;
     clock.advance(holdTtlMs);
-    const retry = await service.confirm("A1", anaHold, "ana");
     const benHold = await service.hold("A1", "ben");
+    const seatWhileAnswerIsLost = await service.seat("A1");
+    const firstResult = await first;
+    const retry = await service.confirm("A1", anaHold, "ana");
 
     const ticket = { ok: true, ticket: { seatId: "A1", holdId: anaHold, buyer: "ana" } };
+    assert.deepEqual(seatWhileAnswerIsLost, { status: "paying", holdId: anaHold, buyer: "ana" });
+    assert.deepEqual(benHold, { ok: false, reason: "unavailable" });
     assert.deepEqual(firstResult, ticket);
     assert.deepEqual(retry, ticket);
-    assert.deepEqual(benHold, { ok: false, reason: "unavailable" });
+    assert.deepEqual(await service.seat("A1"), { status: "sold", holdId: anaHold, buyer: "ana" });
     assert.equal(gateway.charges().length, 1);
   });
 
@@ -144,6 +155,44 @@ describe("findings from the independent review", () => {
     gateway.answer(anaHold, "charged");
 
     assert.deepEqual(await confirm, {
+      ok: true,
+      ticket: { seatId: "A1", holdId: anaHold, buyer: "ana" },
+    });
+    assert.deepEqual(await service.seat("A1"), { status: "sold", holdId: anaHold, buyer: "ana" });
+  });
+
+  test("L2, L3: a gateway call that throws or fails at once does not stop the retry", { timeout: 2_000 }, async () => {
+    const gateway = new ScriptedGateway([
+      () => {
+        throw new GatewayTimeoutError(5);
+      },
+      () => Promise.reject(new GatewayTimeoutError(5)),
+      () => Promise.resolve("charged"),
+    ]);
+    const { service } = setup(gateway, { chargeTimeoutMs: 5 });
+    await service.addSeat("A1");
+    const anaHold = await heldBy(service, "A1", "ana");
+
+    assert.deepEqual(await service.confirm("A1", anaHold, "ana"), {
+      ok: true,
+      ticket: { seatId: "A1", holdId: anaHold, buyer: "ana" },
+    });
+    assert.equal(gateway.requests().length, 3);
+  });
+
+  test("L2, L3: a late error from an earlier attempt does not abort a later attempt that succeeds", { timeout: 2_000 }, async () => {
+    const gateway = new ScriptedGateway([
+      () =>
+        after(20, () => {
+          throw new Error("connection reset");
+        }),
+      () => after(30, () => "charged" as const),
+    ]);
+    const { service } = setup(gateway, { chargeTimeoutMs: 5 });
+    await service.addSeat("A1");
+    const anaHold = await heldBy(service, "A1", "ana");
+
+    assert.deepEqual(await service.confirm("A1", anaHold, "ana"), {
       ok: true,
       ticket: { seatId: "A1", holdId: anaHold, buyer: "ana" },
     });

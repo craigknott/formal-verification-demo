@@ -157,13 +157,15 @@ export class BookingService {
   }
 
   async #chargeUntilAnswered(holdId: string, buyer: string): Promise<ChargeOutcome> {
-    const attempts: Promise<ChargeOutcome>[] = [];
+    const request = { idempotencyKey: holdId, buyer, amountCents: this.#priceCents };
+    const answer = Promise.withResolvers<ChargeOutcome>();
     for (;;) {
-      attempts.push(
-        this.#gateway.charge({ idempotencyKey: holdId, buyer, amountCents: this.#priceCents }),
+      new Promise<ChargeOutcome>((attempt) => attempt(this.#gateway.charge(request))).then(
+        answer.resolve,
+        () => undefined,
       );
       try {
-        return await withTimeout(Promise.race(attempts), this.#chargeTimeoutMs);
+        return await withTimeout(answer.promise, this.#chargeTimeoutMs);
       } catch (error) {
         if (!(error instanceof GatewayTimeoutError)) {
           throw error;

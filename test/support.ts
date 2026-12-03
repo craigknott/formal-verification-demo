@@ -127,3 +127,28 @@ export class ManualGateway implements PaymentGateway {
     return this.#waiting.filter((call) => call.request.idempotencyKey === idempotencyKey);
   }
 }
+
+export type ScriptStep = () => Promise<ChargeOutcome>;
+
+export function after<T>(ms: number, work: () => T): Promise<T> {
+  return new Promise((resolve) => setTimeout(resolve, ms)).then(work);
+}
+
+export class ScriptedGateway implements PaymentGateway {
+  readonly #steps: readonly ScriptStep[];
+  readonly #requests: ChargeRequest[] = [];
+
+  constructor(steps: readonly ScriptStep[]) {
+    this.#steps = steps;
+  }
+
+  charge(request: ChargeRequest): Promise<ChargeOutcome> {
+    const step = this.#steps[this.#requests.length] ?? (() => new Promise<ChargeOutcome>(() => undefined));
+    this.#requests.push(request);
+    return step();
+  }
+
+  requests(): readonly ChargeRequest[] {
+    return [...this.#requests];
+  }
+}
