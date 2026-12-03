@@ -179,8 +179,8 @@ bugs that TLC could not find, because the model already assumed the correct beha
 Both bugs have regression tests in [`test/regressions.test.ts`](test/regressions.test.ts) that failed before the fix.
 The review also found claims in this README and the diagrams that went further than the evidence, and those are
 corrected. A re-check of the fixes found that the first version of the retry fix let one failed attempt stop the
-retry or end it with an error. Two more tests cover that, and [`formal/README.md`](formal/README.md) has the
-details.
+retry or end it with an error. Two more tests cover that. A second re-check found that a gateway that kept failing
+made memory grow with each retry, which is also fixed. [`formal/README.md`](formal/README.md) has the details.
 
 A model checker proves things about the model. Whether the code matches the model needs its own checks: the
 model-to-code map, tests that replay each trace, and a review that reads both.
